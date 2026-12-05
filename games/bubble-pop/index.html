@@ -130,6 +130,7 @@ const $ = s => document.querySelector(s);
 const canvas = $('#stage'), ctx = canvas.getContext('2d'), video = $('#cam');
 const COL = ['#4cc9f0', '#ff6fb5'];
 const ROUND_SECONDS = 60;
+const DEBUG = new URLSearchParams(location.search).has('debug');   // ?debug shows each hand's speed
 
 let W = 0, H = 0, dpr = 1, cam = null, tracker = null, mode = null, last = performance.now();
 let bubbles = [], nextSpawn = 0, nextId = 1, scores = [0, 0], playersSeen = 0, seenSince = 0, raiseSince = 0;
@@ -316,6 +317,17 @@ function draw(now, m) {
     }
   }
   for (const h of hands.list) drawHand(ctx, h, COL[slotFor(h, m)], now);
+  if (DEBUG) {
+    ctx.save(); ctx.font = "700 14px system-ui, sans-serif"; ctx.textAlign = 'center';
+    for (const h of hands.list) {
+      const t = `${(h.speed || 0).toFixed(1)}/s  ${(h.travel || 0).toFixed(2)}`;
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(h.x - 52, h.y - h.r - 26, 104, 20);
+      ctx.fillStyle = h.fast ? '#ff6b6b' : '#fff'; ctx.fillText(t, h.x, h.y - h.r - 11);
+    }
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    ctx.fillText(`slice when speed > ${hands.fastSpeed}/s and travel > ${hands.minTravel}  ·  people ${tracker ? tracker.people.length + ' (raw ' + tracker.all.length + ')' : '-'}`, 12, H - 70);
+    ctx.restore();
+  }
   parts.draw(ctx);
   pops.draw(ctx, S() / 420);
 }
