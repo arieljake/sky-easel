@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bubble Pop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bouncy and bright, readable from the couch: big numbers, short words
+   IDEA: a sunny lagoon seen from under the water, with bubbles rising to the surface
+   PICTURE: the lagoon itself: rising bubbles, the players' faces and glowing hands
+   COLOUR and TYPE: sea #0b4f6c to #5fd3e8, player blue #4cc9f0 and pink #ff6fb5, sun #ffc93c; Baloo 2
+   LAYOUT: full-screen water; scores in the top corners, timer top centre, grown-up buttons bottom right */
+:root{--sea:#0b4f6c;--ink:#1f1d36;--p1:#4cc9f0;--p2:#ff6fb5;--sun:#ffc93c;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;color:#fff;font:16px/1.4 'Baloo 2',ui-rounded,system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none;
+  background:linear-gradient(180deg,#7fe3f0 0%,#34b3d1 30%,#127394 70%,#0b4f6c 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;
+  background:repeating-linear-gradient(100deg,transparent 0 60px,rgba(255,255,255,.18) 60px 90px,transparent 90px 180px);
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent 75%);mask-image:linear-gradient(180deg,#000,transparent 75%)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#cam{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+.score{position:fixed;top:max(10px,env(safe-area-inset-top));min-width:clamp(80px,14vw,150px);padding:2px 18px 0;border-radius:20px;text-align:center;font-weight:800;font-size:clamp(28px,8vh,64px);line-height:1.1;color:var(--ink);box-shadow:0 6px 0 rgba(0,0,0,.15)}
+.score small{display:block;font-size:clamp(12px,2.4vh,18px);font-weight:700;opacity:.75;margin-top:-2px;padding-bottom:4px}
+#s1{left:max(12px,env(safe-area-inset-left));background:var(--p1)}
+#s2{right:max(12px,env(safe-area-inset-right));background:var(--p2)}
+#s2[hidden],#s1[hidden]{display:none}
+#clock{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-weight:800;font-size:clamp(22px,6vh,46px);background:rgba(11,79,108,.55);padding:0 20px;border-radius:999px;font-variant-numeric:tabular-nums}
+#clock:empty{display:none}
+#big{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font-weight:800;font-size:clamp(90px,34vh,260px);text-shadow:0 8px 0 rgba(11,79,108,.5)}
+#hint{position:fixed;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 58px);transform:translateX(-50%);background:rgba(11,79,108,.75);padding:6px 20px;border-radius:999px;font-weight:700;font-size:clamp(15px,3.2vh,26px);width:max-content;max-width:92vw;text-align:center;pointer-events:none}
+#hint:empty{display:none}
+#bar{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center}
+#bar button{min-width:44px;height:44px;padding:0 10px;border-radius:12px;border:0;background:rgba(11,79,108,.6);display:grid;place-items:center}
+#bar button[aria-pressed=false]{opacity:.55}
+#bar svg{width:22px;height:22px}
+#fps{font-size:13px;opacity:.8;margin-right:4px;white-space:nowrap}
+</style>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+<div id="s1" class="score">0<small>Player 1</small></div>
+<div id="s2" class="score" hidden>0<small>Player 2</small></div>
+<div id="clock"></div>
+<div id="big" aria-live="polite"></div>
+<div id="hint" role="status"></div>
+<div id="bar">
+  <span id="fps"></span>
+  <button id="bCam" title="Switch camera" aria-label="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button id="bSound" title="Sound on or off" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
+  <button id="bAgain" title="New round" aria-label="New round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg></button>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:6;display:flex;padding:16px;background:rgba(11,79,108,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);overflow:auto}
+.ov[hidden]{display:none}
+.card{margin:auto;background:#fff;color:var(--ink);border-radius:28px;padding:clamp(18px,3vw,36px);max-width:860px;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(16px,3vw,32px);align-items:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+@media(max-width:600px){.card{grid-template-columns:1fr}}
+.card svg{width:100%;height:auto;display:block}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 4px;font-weight:800}
+.lede{font-size:18px;margin:0 0 8px}
+.card ul{padding-left:1.2em;margin:6px 0 14px}.card li{margin:2px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.btn{min-height:48px;border-radius:999px;border:0;padding:8px 22px;font-weight:700;font-size:18px}
+.btn.main{background:var(--ink);color:#fff}.btn.alt{background:#e3f7fb;color:var(--ink)}
+#status{min-height:1.4em;margin:10px 0 0;font-size:15px;color:#b4232a;font-weight:600}
+#status.ok{color:#5b5874}
+#over .card{grid-template-columns:1fr;text-align:center;max-width:620px}
+#final{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:10px 0 16px}
+#final div{min-width:140px;border-radius:20px;padding:6px 18px;font-weight:800;font-size:56px;line-height:1.1}
+#final small{display:block;font-size:16px;opacity:.75}
+#over .row{justify-content:center}
+#overHint{color:#5b5874;margin:12px 0 0}
+</style>
+<div id="start" class="ov">
+  <div class="card">
+    <svg viewBox="0 0 300 220" role="img" aria-label="Bubbles rising in blue water, one popping as a glowing hand swipes through it">
+      <defs><radialGradient id="bub" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".25" stop-color="#fff" stop-opacity=".1"/><stop offset=".85" stop-color="#9ff0ff" stop-opacity=".25"/><stop offset="1" stop-color="#e0b3ff" stop-opacity=".9"/></radialGradient>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fe3f0"/><stop offset="1" stop-color="#0b4f6c"/></linearGradient></defs>
+      <rect x="6" y="6" width="288" height="208" rx="22" fill="url(#sea)"/>
+      <circle cx="70" cy="150" r="30" fill="url(#bub)"/><circle cx="130" cy="80" r="22" fill="url(#bub)"/>
+      <circle cx="240" cy="160" r="26" fill="url(#bub)"/><circle cx="200" cy="60" r="16" fill="url(#bub)"/>
+      <circle cx="105" cy="190" r="12" fill="url(#bub)"/>
+      <path d="M150 170 L205 110" stroke="#fff" stroke-width="14" stroke-linecap="round" opacity=".55"/>
+      <circle cx="210" cy="104" r="17" fill="#4cc9f0" fill-opacity=".45" stroke="#4cc9f0" stroke-width="3"/>
+      <g stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M178 112l-8-8M186 104l2-12M168 124l-12 0"/></g>
+    </svg>
+    <div>
+      <h1>Bubble Pop</h1>
+      <p class="lede">Pop the bubbles before they float away.</p>
+      <ul>
+        <li><b>Touch</b> a bubble: 1 point.</li>
+        <li><b>Swipe fast</b> through it: 2 points, and chain swipes for combos.</li>
+        <li><b>Gold</b> bubbles are worth more. Don't touch the <b>spiky</b> ones!</li>
+      </ul>
+      <div class="row">
+        <button class="btn main" id="go">Start the camera</button>
+        <button class="btn alt" id="touch">Play with touch</button>
+      </div>
+      <p id="status" class="ok" role="status"></p>
+    </div>
+  </div>
+</div>
+
+<div id="over" class="ov" hidden>
+  <div class="card">
+    <h1>Time's up!</h1>
+    <div id="final"></div>
+    <div class="row"><button class="btn main" id="again">Play again</button></div>
+    <p id="overHint">Or raise both hands above your head to play again.</p>
+  </div>
+</div>
+
+<script type="module">
+import { Camera, loadPose, BodyTracker, fit, drawVideoCircle } from '../../lib/body-tracker.js';
+import { HandMotion, drawHand } from '../../lib/hand-motion.js';
+import { Sfx, Particles, Popups, Round } from '../../lib/game-kit.js';
+{
+const $ = s => document.querySelector(s);
+const canvas = $('#stage'), ctx = canvas.getContext('2d'), video = $('#cam');
+const COL = ['#4cc9f0', '#ff6fb5'];
+const ROUND_SECONDS = 60;
+
+let W = 0, H = 0, dpr = 1, cam = null, tracker = null, mode = null, last = performance.now();
+let bubbles = [], nextSpawn = 0, nextId = 1, scores = [0, 0], playersSeen = 0, seenSince = 0, raiseSince = 0;
+const sfx = new Sfx(), parts = new Particles(), pops = new Popups(), hands = new HandMotion();
+const round = new Round({
+  seconds: ROUND_SECONDS,
+  onBeep: n => { sfx.beep(n === 0); },
+  onStart: () => { bubbles = []; nextSpawn = 0; },
+  onEnd: () => { sfx.fanfare(); showOver(); },
+});
+
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); hands.setScreen(W, H);
+}
+addEventListener('resize', () => setTimeout(resize, 60));
+resize();
+
+const S = () => Math.min(W, H);
+// Where bubbles can appear: the part of the screen the camera covers, so every bubble is reachable.
+function playArea() {
+  if (mode === 'camera' && video.videoWidth) { const m = fit(video.videoWidth, video.videoHeight, W, H); return { x0: m.ox, x1: m.ox + m.w, m }; }
+  return { x0: 0, x1: W, m: null };
+}
+
+/* ---------- bubbles ---------- */
+function spawn(t) {
+  const a = playArea(), r = S() * (.065 + Math.random() * .05);
+  const late = t > 15, roll = Math.random();
+  const kind = late && roll < .12 ? 'spiky' : roll > .92 ? 'gold' : 'normal';
+  const speed = S() * (.17 + Math.random() * .14) * (1 + t / ROUND_SECONDS * .6);
+  bubbles.push({ id: nextId++, x0: a.x0 + r + Math.random() * Math.max(1, a.x1 - a.x0 - 2 * r), x: 0, y: H + r, r, vy: speed,
+    phase: Math.random() * 6.28, wob: r * (.3 + Math.random() * .5), kind, hue: Math.random() * 360 });
+}
+function drawBubble(b, now) {
+  const { x, y, r } = b;
+  if (b.kind === 'spiky') {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(now / 1400 + b.phase);
+    ctx.fillStyle = '#3b1f5e'; ctx.beginPath();
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, rr = i % 2 ? r * .72 : r * 1.05; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7a3fb0'; ctx.beginPath(); ctx.arc(0, 0, r * .6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * .22, -r * .1, r * .12, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#1f1d36'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * .22, -r * .08, r * .06, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore(); return;
+  }
+  const g = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .05, x, y, r);
+  if (b.kind === 'gold') { g.addColorStop(0, '#fff8d6'); g.addColorStop(.5, 'rgba(255,201,60,.55)'); g.addColorStop(1, '#ffb300'); }
+  else { g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(.3, 'rgba(255,255,255,.08)'); g.addColorStop(.85, `hsla(${b.hue},90%,80%,.28)`); g.addColorStop(1, `hsla(${(b.hue + 60) % 360},90%,85%,.95)`); }
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = Math.max(2, r * .08); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x, y, r * .72, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
+  if (b.kind === 'gold') {
+    ctx.fillStyle = '#fff'; ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .2 : r * .45; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+/* ---------- scoring ---------- */
+function slotFor(h, m) {
+  if (h.virtual || playersSeen < 2 || !h.face || !m) return 0;
+  return m.x(h.face.x) < W / 2 ? 0 : 1;
+}
+function score(slot, pts, x, y, label, color) {
+  scores[slot] = Math.max(0, scores[slot] + pts);
+  pops.add(x, y, label, color, Math.abs(pts) > 2 ? 1.3 : 1);
+  renderScores();
+}
+function renderScores() {
+  $('#s1').firstChild.nodeValue = scores[0];
+  $('#s2').firstChild.nodeValue = scores[1];
+  $('#s2').hidden = playersSeen < 2;
+}
+function checkHits(now, m) {
+  for (const h of hands.list) {
+    for (const b of bubbles) {
+      if (b.dead) continue;
+      const hit = hands.hit(h, b);
+      if (!hit) continue;
+      b.dead = true;
+      const slot = slotFor(h, m), col = COL[slot];
+      if (b.kind === 'spiky') {
+        sfx.bad(); parts.burst(b.x, b.y, '#7a3fb0', { n: 16, speed: 300 });
+        score(slot, -3, b.x, b.y, 'Ouch! −3', '#ffd0f0'); continue;
+      }
+      const gold = b.kind === 'gold';
+      if (hit === 'slice') {
+        h.combo = now - (h.comboT || 0) < 700 ? (h.combo || 0) + 1 : 1; h.comboT = now;
+        const extra = h.combo >= 3 ? h.combo - 2 : 0;
+        sfx.slice(); if (gold) sfx.bonus();
+        parts.split(b.x, b.y, b.r, h.angle, gold ? '#ffc93c' : '#fff');
+        parts.burst(b.x, b.y, gold ? '#ffc93c' : col, { n: 10, speed: 320, ring: false });
+        const pts = (gold ? 5 : 2) + extra;
+        score(slot, pts, b.x, b.y, extra ? `Combo ×${h.combo}! +${pts}` : `Slice! +${pts}`, gold ? '#ffc93c' : '#fff');
+      } else {
+        sfx.pop(.8 + Math.random() * .5); if (gold) sfx.bonus();
+        parts.burst(b.x, b.y, gold ? '#ffc93c' : '#e8fbff', { n: 12, speed: 240 });
+        const pts = gold ? 3 : 1;
+        score(slot, pts, b.x, b.y, '+' + pts, gold ? '#ffc93c' : '#fff');
+      }
+    }
+  }
+  bubbles = bubbles.filter(b => !b.dead);
+}
+
+/* ---------- round flow ---------- */
+function newRound(now) {
+  scores = [0, 0]; playersSeen = mode === 'camera' && tracker ? Math.min(2, tracker.people.length) : 1;
+  bubbles = []; renderScores(); $('#over').hidden = true; raiseSince = 0;
+  round.countdown(now);
+}
+function showOver() {
+  const two = playersSeen >= 2;
+  const cell = (i) => `<div style="background:${COL[i]}">${scores[i]}<small>Player ${i + 1}</small></div>`;
+  $('#final').innerHTML = cell(0) + (two ? cell(1) : '');
+  $('#overHint').hidden = mode !== 'camera';
+  $('#over').hidden = false;
+}
+// Both hands above the head for a moment starts a new round.
+function handsUp(now) {
+  const up = tracker && tracker.people.some(p => p.face && p.hands.left && p.hands.right &&
+    p.hands.left.y < p.face.y - p.face.r * .5 && p.hands.right.y < p.face.y - p.face.r * .5);
+  if (!up) { raiseSince = 0; return false; }
+  if (!raiseSince) raiseSince = now;
+  return now - raiseSince > 1200;
+}
+
+/* ---------- frame ---------- */
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const a = playArea(), m = a.m;
+  if (tracker && tracker.update(now) && m) hands.fromPeople(tracker.people, m, now);
+  round.tick(now);
+
+  if (mode === 'camera' && tracker) {
+    const n = tracker.people.length;
+    if (round.state === 'play') { if (n > playersSeen) { playersSeen = Math.min(2, n); renderScores(); } }
+    if (round.state === 'waiting') {
+      if (n) { if (!seenSince) seenSince = now; if (now - seenSince > 1000) newRound(now); } else seenSince = 0;
+    }
+    if (round.state === 'over' && handsUp(now)) newRound(now);
+  }
+
+  if (round.state === 'play') {
+    const t = round.elapsed(now);
+    if (now >= nextSpawn && bubbles.length < 16) { spawn(t); nextSpawn = now + 1000 * (.95 - .5 * Math.min(1, t / ROUND_SECONDS)) * (.7 + Math.random() * .6); }
+    for (const b of bubbles) { b.y -= b.vy * dt; b.x = b.x0 + Math.sin(now / 900 + b.phase) * b.wob; }
+    bubbles = bubbles.filter(b => b.y > -b.r * 1.2);
+    checkHits(now, m);
+  }
+  parts.update(dt); pops.update(dt);
+  draw(now, m);
+
+  $('#clock').textContent = round.state === 'play' ? Math.ceil(round.timeLeft(now)) : '';
+  $('#big').textContent = round.state === 'countdown' ? round.countdownNumber : '';
+  $('#fps').textContent = tracker ? tracker.fps + ' fps' : '';
+  hint(now);
+}
+function hint(now) {
+  let t = '';
+  if (mode === 'camera') {
+    if (!tracker || !tracker.people.length) t = round.state === 'play' ? '' : 'Step in front of the camera to start';
+    else if (round.state === 'play' && round.elapsed(now) < 6) t = 'Touch to pop. Swipe fast to slice!';
+    else if (round.state === 'over' && raiseSince) t = 'Keep your hands up…';
+  } else if (mode === 'touch' && round.state === 'play' && round.elapsed(now) < 5) t = 'Tap to pop. Swipe fast to slice!';
+  const el = $('#hint'); if (el.textContent !== t) el.textContent = t;
+}
+function draw(now, m) {
+  ctx.clearRect(0, 0, W, H);
+  for (const b of bubbles) drawBubble(b, now);
+  if (m && tracker) {
+    for (const p of tracker.people) {
+      if (!p.face) continue;
+      const slot = playersSeen >= 2 && m.x(p.face.x) >= W / 2 ? 1 : 0, col = COL[slot];
+      const x = m.x(p.face.x), y = m.y(p.face.y), r = Math.max(24, m.len(p.face.r));
+      ctx.save(); ctx.globalAlpha = .9;
+      drawVideoCircle(ctx, video, p.face.x, p.face.y, p.face.r * 1.05, x, y, r);
+      ctx.restore();
+      ctx.lineWidth = Math.max(3, r * .07); ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  for (const h of hands.list) drawHand(ctx, h, COL[slotFor(h, m)], now);
+  parts.draw(ctx);
+  pops.draw(ctx, S() / 420);
+}
+requestAnimationFrame(frame);
+
+/* ---------- starting ---------- */
+function status(t, ok) { const s = $('#status'); s.textContent = t; s.classList.toggle('ok', !!ok); }
+$('#go').onclick = async () => {
+  sfx.unlock();
+  if (!window.isSecureContext || !navigator.mediaDevices) { status('The camera needs an https:// address or localhost.'); return; }
+  status('Opening the camera…', true);
+  try { cam = await new Camera(video).start(); }
+  catch (e) { status('The camera was blocked. Allow camera access for this site in your browser settings, then reload.'); return; }
+  status('Loading the body tracker… (a few seconds the first time)', true);
+  try { tracker = new BodyTracker(cam, await loadPose({ numPoses: 2 })); }
+  catch (e) { status('The body tracker could not load. Check the internet connection and reload.'); return; }
+  mode = 'camera'; window.bubblePop = { cam, tracker, hands };
+  $('#start').hidden = true;
+  try { await navigator.wakeLock?.request('screen'); } catch (e) {}
+  try { if (await cam.preferUltraWide()) tracker.reset(); } catch (e) {}
+};
+$('#touch').onclick = () => { sfx.unlock(); mode = 'touch'; $('#start').hidden = true; newRound(performance.now()); };
+$('#again').onclick = () => { sfx.unlock(); newRound(performance.now()); };
+$('#bAgain').onclick = () => { sfx.unlock(); if (mode) newRound(performance.now()); };
+$('#bSound').onclick = e => { sfx.unlock(); sfx.on = !sfx.on; e.currentTarget.setAttribute('aria-pressed', sfx.on); };
+$('#bCam').onclick = async () => { if (!cam) return; try { await cam.next(); tracker.reset(); } catch (e) {} };
+
+// Touch and mouse act as a hand, for playing on the phone itself and for testing.
+canvas.addEventListener('pointerdown', e => { sfx.unlock(); if (mode !== 'camera') hands.setVirtual('pointer', e.clientX, e.clientY, performance.now()); });
+canvas.addEventListener('pointermove', e => {
+  if (mode === 'camera') return;
+  if (e.pointerType === 'mouse' || e.buttons) hands.setVirtual('pointer', e.clientX, e.clientY, performance.now());
+});
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { if (e.pointerType !== 'mouse') hands.dropVirtual('pointer'); });
+window.bubblePopTest = { hands, get bubbles() { return bubbles; }, get scores() { return scores; }, round };
+}
+</script>
+</body>
+</html>
