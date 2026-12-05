@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Sky Easel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, bright and simple, with big targets: a kids' art corner shown on a TV
+   IDEA: an easel, with white paper, a row of paint pots on top, brushes and a rag below
+   PICTURE: the paper itself; the start card shows a kid painting a rainbow with one arm
+   COLOUR and TYPE: paper white, ink #1f1d36, sky #4cc9f0, sun #ffc93c; Baloo 2 throughout
+   LAYOUT: full-screen paper; pots top centre, tools bottom left, grown-up buttons bottom right */
+:root{--paper:#fffdf8;--ink:#1f1d36;--soft:#5b5874;--sky:#4cc9f0;--sun:#ffc93c;--pot:clamp(38px,min(9vh,6.2vw),76px);color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.4 'Baloo 2',ui-rounded,system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#paint,#fx{position:fixed;inset:0;width:100%;height:100%}
+#paint{touch-action:none;z-index:1}
+#fx{pointer-events:none;z-index:4}
+.bar{position:fixed;z-index:2;display:flex;align-items:center;gap:calc(var(--pot)*.22);padding:8px 12px;background:rgba(31,29,54,.06);border-radius:999px}
+#pots{top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
+#tools{bottom:max(8px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left))}
+.pot{flex:none;width:var(--pot);height:var(--pot);border-radius:50%;border:3px solid #fff;padding:0;display:grid;place-items:center;background:var(--c,#fff);box-shadow:0 0 0 2px rgba(31,29,54,.22),inset 0 -6px 0 rgba(0,0,0,.16),inset 0 5px 0 rgba(255,255,255,.35);transition:transform .15s,box-shadow .15s}
+.pot.on{transform:scale(1.16);box-shadow:0 0 0 4px var(--ink),inset 0 -6px 0 rgba(0,0,0,.16),inset 0 5px 0 rgba(255,255,255,.35)}
+.pot.t{background:#fff;color:var(--ink)}
+.pot.t svg{width:52%;height:52%}
+.sz i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:var(--ink)}
+#clear{background:#ffe3e3}
+.pop{animation:pop .45s}
+@keyframes pop{45%{transform:scale(1.45)}}
+</style>
+<canvas id="paint"></canvas>
+<canvas id="fx"></canvas>
+
+<div id="pots" class="bar" aria-label="Paint colours">
+  <button class="pot c on" data-c="#ff3b3b" style="--c:#ff3b3b" aria-label="Red"></button>
+  <button class="pot c" data-c="#ff9f1c" style="--c:#ff9f1c" aria-label="Orange"></button>
+  <button class="pot c" data-c="#ffd60a" style="--c:#ffd60a" aria-label="Yellow"></button>
+  <button class="pot c" data-c="#2ec44a" style="--c:#2ec44a" aria-label="Green"></button>
+  <button class="pot c" data-c="#1e90ff" style="--c:#1e90ff" aria-label="Blue"></button>
+  <button class="pot c" data-c="#9b5de5" style="--c:#9b5de5" aria-label="Purple"></button>
+  <button class="pot c" data-c="#ff6fb5" style="--c:#ff6fb5" aria-label="Pink"></button>
+  <button class="pot c" data-c="#8d5a3b" style="--c:#8d5a3b" aria-label="Brown"></button>
+  <button class="pot c" data-c="#1b1b1b" style="--c:#1b1b1b" aria-label="Black"></button>
+  <button class="pot c" data-c="rainbow" style="--c:conic-gradient(#ff3b3b,#ffd60a,#2ec44a,#1e90ff,#9b5de5,#ff3b3b)" aria-label="Rainbow"></button>
+</div>
+
+<div id="tools" class="bar" aria-label="Brushes">
+  <button class="pot t sz" data-s="s" aria-label="Small brush"><i style="--d:20%"></i></button>
+  <button class="pot t sz on" data-s="m" aria-label="Medium brush"><i style="--d:40%"></i></button>
+  <button class="pot t sz" data-s="l" aria-label="Big brush"><i style="--d:64%"></i></button>
+  <button class="pot t" id="erase" aria-label="Eraser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 15l8-8 7 7-6 6H8z"/><path d="M9 10l7 7M8 20h12"/></svg></button>
+  <button class="pot t" id="undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5L4 10l5 5"/><path d="M4 10h10a6 6 0 010 12h-3"/></svg></button>
+  <button class="pot t" id="clear" data-hold="1" aria-label="New paper (hold)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 13h7M12.5 9.5v7"/></svg></button>
+</div>
+
+<style>
+#bar{position:fixed;z-index:3;right:max(12px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center}
+#bar button{width:44px;height:44px;border-radius:12px;border:0;background:var(--ink);color:#fff;display:grid;place-items:center}
+#bar svg{width:22px;height:22px}
+#fps{font-size:13px;color:var(--soft);margin-right:4px;white-space:nowrap}
+#peek{position:fixed;z-index:2;right:max(12px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 56px);height:22vh;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 6px 20px rgba(31,29,54,.25);transition:opacity .2s;pointer-events:none}
+#peek video,#peek canvas{position:absolute;inset:0;width:100%;height:100%}
+#peek video{object-fit:cover;transform:scaleX(-1);opacity:.7}
+#peek.off{opacity:0}
+#hint{position:fixed;z-index:3;left:50%;transform:translateX(-50%);top:calc(max(8px,env(safe-area-inset-top)) + var(--pot) + 34px);background:var(--ink);color:#fff;padding:6px 18px;border-radius:999px;font-weight:600;font-size:clamp(14px,2.8vh,24px);text-align:center;width:max-content;max-width:90vw;transition:opacity .3s;pointer-events:none}
+#hint:empty{opacity:0}
+#toast{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(var(--pot) + 44px);background:var(--sun);padding:6px 18px;border-radius:999px;font-weight:700;font-size:clamp(15px,2.8vh,24px);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+</style>
+<div id="peek" aria-hidden="true"><video id="cam" playsinline muted autoplay></video><canvas id="peekc"></canvas></div>
+<div id="hint" role="status"></div>
+<div id="toast" role="status"></div>
+<div id="bar">
+  <span id="fps"></span>
+  <button id="bCam" title="Switch camera" aria-label="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button id="bPeek" title="Show or hide camera preview" aria-label="Show or hide camera preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="bMode" title="Change how painting starts" aria-label="Change painting mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20l7-7M11 13l3-6 6-3-3 6z"/><circle cx="4" cy="20" r="1.5"/></svg></button>
+  <button id="bSave" title="Save picture" aria-label="Save picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></button>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:6;display:flex;padding:16px;background:linear-gradient(180deg,#4cc9f0,#b8ecff);overflow:auto;-webkit-user-select:text;user-select:text}
+.ov[hidden]{display:none}
+.card{margin:auto;background:#fff;border-radius:28px;padding:clamp(18px,3vw,36px);max-width:900px;width:100%;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:center;box-shadow:0 20px 60px rgba(31,29,54,.25)}
+@media(max-width:600px){.card{grid-template-columns:1fr}}
+.card svg.art{width:100%;height:auto;display:block}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 4px;font-weight:800;text-wrap:balance}
+.lede{font-size:18px;margin:0 0 8px}
+.card ol{padding-left:1.3em;margin:8px 0 14px}.card li{margin:3px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.btn{min-height:48px;border-radius:999px;border:0;padding:8px 22px;font-weight:700;font-size:18px}
+.btn.main{background:var(--ink);color:#fff}.btn.alt{background:#e9f6fb;color:var(--ink)}
+#status{min-height:1.4em;margin:10px 0 0;font-size:15px;color:#b4232a;font-weight:600}
+#status.ok{color:var(--soft)}
+.tip{font-size:14px;color:var(--soft);margin:10px 0 0}
+#saved .card{grid-template-columns:1fr;text-align:center;max-width:720px}
+#shot{width:100%;max-height:55vh;object-fit:contain;border-radius:12px;border:2px solid #eee;-webkit-touch-callout:default;user-select:auto}
+#saved .row{justify-content:center}
+#saved a.btn{display:inline-grid;place-items:center;text-decoration:none}
+</style>
+<div id="start" class="ov">
+  <div class="card">
+    <svg class="art" viewBox="0 0 320 240" role="img" aria-label="A child reaching out one straight arm to paint a rainbow on the TV">
+      <rect x="10" y="12" width="300" height="176" rx="16" fill="#fffdf8" stroke="#1f1d36" stroke-width="5"/>
+      <rect x="120" y="188" width="80" height="10" rx="4" fill="#1f1d36"/>
+      <g fill="none" stroke-linecap="round" stroke-width="13">
+        <path d="M42 160 Q110 40 214 84" stroke="#ff3b3b"/>
+        <path d="M56 166 Q118 58 214 98" stroke="#ffd60a"/>
+        <path d="M70 172 Q126 76 214 112" stroke="#2ec44a"/>
+        <path d="M84 178 Q134 94 214 126" stroke="#1e90ff"/>
+      </g>
+      <circle cx="252" cy="168" r="19" fill="#1f1d36"/>
+      <path d="M252 186v40M252 226l-14 14M252 226l14 14M252 196l-32-82M252 196l18 30" stroke="#1f1d36" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <circle cx="218" cy="106" r="9" fill="#ff6fb5" stroke="#1f1d36" stroke-width="4"/>
+    </svg>
+    <div>
+      <h1>Sky Easel</h1>
+      <p class="lede">Paint on the TV by reaching out your arms.</p>
+      <ol>
+        <li><b>Straight arm</b> paints. <b>Bend your elbow</b> to lift the brush.</li>
+        <li>Hold a hand over a <b>paint pot</b> to pick a colour.</li>
+        <li>Hold a hand over <b>New paper</b> for 2 seconds to start again.</li>
+      </ol>
+      <div class="row">
+        <button class="btn main" id="go">Start the camera</button>
+        <button class="btn alt" id="finger">Paint with a finger</button>
+      </div>
+      <p id="status" class="ok" role="status"></p>
+      <p class="tip">Turn the phone sideways at about TV height, with the back camera facing the painters, 6 to 8 feet away. Mirror the screen to the TV with an HDMI adapter or AirPlay.</p>
+    </div>
+  </div>
+</div>
+
+<div id="saved" class="ov" hidden>
+  <div class="card">
+    <h1>Your painting</h1>
+    <img id="shot" alt="Your painting">
+    <p class="lede">Press and hold the picture to save it to Photos.</p>
+    <div class="row"><a class="btn alt" id="dl" href="#">Download</a><button class="btn main" id="back">Keep painting</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const paint = $('#paint'), fx = $('#fx'), video = $('#cam'), peek = $('#peek'), peekc = $('#peekc');
+const pc = paint.getContext('2d'), fc = fx.getContext('2d'), kc = peekc.getContext('2d');
+const PAPER = '#fffdf8';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const SIZES = { s: .014, m: .032, l: .065 };
+const MODES = ['Straight arm paints', 'Raise your left hand, right hand paints', 'Raise your right hand, left hand paints'];
+const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24]];
+
+let W = 0, H = 0, dpr = 1, color = '#ff3b3b', tool = 'paint', sizeKey = 'm', mode = 0;
+let tracker = null, stream = null, started = false, lastVT = -1, lastSeen = 0, firstSeen = 0, painted = false;
+let box = null, targets = [], potsR = null, toolsR = null, undo = [], lastPush = 0, frames = 0, fpsT = 0, wl = null, toastT = 0;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const size = () => Math.max(4, Math.min(W, H) * SIZES[sizeKey]);
+
+class OneEuro {
+  constructor(minCut = 1.0, beta = 0.006, dCut = 1) { this.minCut = minCut; this.beta = beta; this.dCut = dCut; this.t = null; }
+  a(cut, dt) { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / dt); }
+  f(x, t) {
+    if (this.t === null || t - this.t > 500) { this.t = t; this.x = x; this.dx = 0; return x; }
+    const dt = Math.max(1e-3, (t - this.t) / 1000); this.t = t;
+    this.dx += this.a(this.dCut, dt) * ((x - this.x) / dt - this.dx);
+    this.x += this.a(this.minCut + this.beta * Math.abs(this.dx), dt) * (x - this.x);
+    return this.x;
+  }
+}
+const mkHand = () => ({ fx: new OneEuro(), fy: new OneEuro(), x: 0, y: 0, seen: false, down: false, last: null, mid: null, hue: Math.random() * 360, dw: null });
+const hands = { left: mkHand(), right: mkHand(), touch: mkHand() };
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  const old = document.createElement('canvas');
+  if (paint.width) { old.width = paint.width; old.height = paint.height; old.getContext('2d').drawImage(paint, 0, 0); }
+  dpr = Math.min(2, devicePixelRatio || 1);
+  for (const c of [paint, fx]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  if (old.width) pc.drawImage(old, 0, 0, paint.width, paint.height);
+  pc.setTransform(dpr, 0, 0, dpr, 0, 0); fc.setTransform(dpr, 0, 0, dpr, 0, 0);
+  W = w; H = h; undo = [];
+  sizePeek(); cacheRects();
+}
+function sizePeek() { peekc.width = Math.round(peekc.clientWidth * dpr) || 1; peekc.height = Math.round(peekc.clientHeight * dpr) || 1; }
+function cacheRects() {
+  targets = [...document.querySelectorAll('.pot')].map(el => ({ el, r: el.getBoundingClientRect() }));
+  potsR = $('#pots').getBoundingClientRect(); toolsR = $('#tools').getBoundingClientRect();
+}
+addEventListener('resize', () => setTimeout(resize, 60));
+
+/* ---------- painting ---------- */
+function colorFor(h) { return tool === 'erase' ? '#ffffff' : color === 'rainbow' ? `hsl(${h.hue|0}, 95%, 55%)` : color; }
+function style(h, len) {
+  pc.lineCap = 'round'; pc.lineJoin = 'round'; pc.lineWidth = size();
+  if (color === 'rainbow') h.hue = (h.hue + len * 0.35) % 360;
+  pc.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
+  pc.strokeStyle = pc.fillStyle = tool === 'erase' ? '#000' : colorFor(h);
+}
+function pushUndo(now) {
+  if (now - lastPush < 300) return; lastPush = now;
+  try { undo.push(pc.getImageData(0, 0, paint.width, paint.height)); if (undo.length > 5) undo.shift(); } catch (e) {}
+}
+function begin(h, now) {
+  pushUndo(now); h.down = true; h.last = { x: h.x, y: h.y }; h.mid = { x: h.x, y: h.y };
+  style(h, 0); pc.beginPath(); pc.arc(h.x, h.y, size() / 2, 0, Math.PI * 2); pc.fill(); painted = true;
+}
+function strokeTo(h) {
+  const p = { x: h.x, y: h.y }, d = Math.hypot(p.x - h.last.x, p.y - h.last.y);
+  if (d < .5) return;
+  const m = { x: (h.last.x + p.x) / 2, y: (h.last.y + p.y) / 2 };
+  style(h, d); pc.beginPath(); pc.moveTo(h.mid.x, h.mid.y); pc.quadraticCurveTo(h.last.x, h.last.y, m.x, m.y); pc.stroke();
+  h.mid = m; h.last = p;
+}
+function lift(h) {
+  if (h.down && h.last) { style(h, 0); pc.beginPath(); pc.moveTo(h.mid.x, h.mid.y); pc.lineTo(h.last.x, h.last.y); pc.stroke(); }
+  h.down = false;
+}
+function doUndo() { const d = undo.pop(); if (d) { pc.putImageData(d, 0, 0); toast('Undone'); } else toast('Nothing to undo'); }
+function clearPaper() { lastPush = 0; pushUndo(performance.now()); pc.clearRect(0, 0, W, H); toast('Fresh paper!'); }
+
+/* ---------- pots and tools ---------- */
+function select(group, el) { document.querySelectorAll(group).forEach(b => b.classList.toggle('on', b === el)); }
+function popIt(el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+document.querySelectorAll('.pot.c').forEach(b => b.onclick = () => { color = b.dataset.c; tool = 'paint'; select('.pot.c', b); $('#erase').classList.remove('on'); popIt(b); });
+document.querySelectorAll('.sz').forEach(b => b.onclick = () => { sizeKey = b.dataset.s; select('.sz', b); popIt(b); });
+$('#erase').onclick = e => { tool = 'erase'; document.querySelectorAll('.pot.c').forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); popIt(e.currentTarget); toast('Eraser'); };
+$('#undo').onclick = e => { popIt(e.currentTarget); doUndo(); };
+$('#clear').onclick = e => { popIt(e.currentTarget); clearPaper(); };
+
+function hitTarget(x, y) { return targets.find(t => x >= t.r.left - 6 && x <= t.r.right + 6 && y >= t.r.top - 6 && y <= t.r.bottom + 6); }
+function inUI(x, y) { return y < potsR.bottom + 10 || (y > toolsR.top - 10 && x < toolsR.right + 30); }
+function dwell(h, now) {
+  const t = hitTarget(h.x, h.y);
+  if (!t) { h.dw = null; return; }
+  if (!h.dw || h.dw.el !== t.el) h.dw = { el: t.el, t0: now, p: 0, done: false };
+  if (h.dw.done) return;
+  h.dw.p = Math.min(1, (now - h.dw.t0) / (t.el.dataset.hold ? 2000 : 900));
+  if (h.dw.p >= 1) { h.dw.done = true; t.el.click(); }
+}
+
+/* ---------- body tracking ---------- */
+function angleAt(E, S, Wr) {
+  const ax = S.x - E.x, ay = S.y - E.y, bx = Wr.x - E.x, by = Wr.y - E.y;
+  const c = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1);
+  return Math.acos(clamp(c, -1, 1)) * 180 / Math.PI;
+}
+const raise = (S, E) => Math.atan2(Math.abs(E.x - S.x), E.y - S.y) * 180 / Math.PI;
+function setHint(t) { const el = $('#hint'); if (el.textContent !== t) el.textContent = t; }
+function loseAll() { for (const k of ['left', 'right']) { lift(hands[k]); hands[k].seen = false; hands[k].dw = null; } }
+
+function onPose(lm, now) {
+  drawPeek(lm);
+  const vis = i => lm && (lm[i].visibility ?? 1) > .5;
+  if (!lm || !vis(11) || !vis(12)) {
+    if (now - lastSeen > 400) { loseAll(); setHint('Step back until the camera can see your head, shoulders and arms'); }
+    return;
+  }
+  lastSeen = now; if (!firstSeen) firstSeen = now;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const P = i => ({ x: (1 - lm[i].x) * vw, y: lm[i].y * vh, v: lm[i].visibility ?? 1 });
+  const ls = P(11), rs = P(12), lh = P(23), rh = P(24);
+  let sw = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+  if (lh.v > .5 && rh.v > .5) sw = Math.max(sw, .55 * Math.hypot((ls.x + rs.x - lh.x - rh.x) / 2, (ls.y + rs.y - lh.y - rh.y) / 2));
+  const cx = (ls.x + rs.x) / 2, cy = (ls.y + rs.y) / 2;
+  if (!box) box = { cx, cy, sw };
+  else { const k = .12; box.cx += k * (cx - box.cx); box.cy += k * (cy - box.cy); box.sw += k * (sw - box.sw); }
+
+  const arms = { left: { s: ls, e: P(13), w: P(15) }, right: { s: rs, e: P(14), w: P(16) } };
+  const sw2 = mode === 1 ? 'left' : mode === 2 ? 'right' : null;
+  for (const side of ['left', 'right']) {
+    const h = hands[side], a = arms[side];
+    if (a.w.v < .35 || a.e.v < .35) { lift(h); h.seen = false; h.dw = null; continue; }
+    const x = clamp((a.w.x - (box.cx - 1.8 * box.sw)) / (3.6 * box.sw) * W, -10, W + 10);
+    const y = clamp((a.w.y - (box.cy - 1.8 * box.sw)) / (3.1 * box.sw) * H, -10, H + 10);
+    h.x = h.fx.f(x, now); h.y = h.fy.f(y, now); h.seen = true;
+    let want = false;
+    if (mode === 0) {
+      const ang = angleAt(a.e, a.s, a.w), up = raise(a.s, a.e);
+      want = h.down ? (ang > 128 && up > 22) : (ang > 150 && up > 35);
+    } else if (side !== sw2) {
+      const o = arms[sw2].w; want = o.v > .4 && o.y < Math.min(ls.y, rs.y) - .25 * box.sw;
+    }
+    if (side === sw2) { h.dw = null; lift(h); continue; }
+    dwell(h, now);
+    if (want && !inUI(h.x, h.y)) { if (!h.down) begin(h, now); else strokeTo(h); } else lift(h);
+  }
+  if (!painted && now - firstSeen < 12000) {
+    setHint(mode === 0 ? 'Reach out with a straight arm to paint. Bend your elbow to lift the brush.'
+      : `Raise your ${sw2} hand above your head to paint with your ${sw2 === 'left' ? 'right' : 'left'} hand.`);
+  } else setHint('');
+}
+
+function drawPeek(lm) {
+  const w = peekc.width, h = peekc.height; kc.clearRect(0, 0, w, h);
+  if (!lm || peek.classList.contains('off')) return;
+  kc.lineCap = 'round'; kc.lineWidth = 3 * dpr; kc.strokeStyle = '#ffc93c';
+  const X = i => (1 - lm[i].x) * w, Y = i => lm[i].y * h;
+  kc.beginPath();
+  for (const [a, b] of BONES) { if ((lm[a].visibility ?? 1) > .4 && (lm[b].visibility ?? 1) > .4) { kc.moveTo(X(a), Y(a)); kc.lineTo(X(b), Y(b)); } }
+  kc.stroke();
+  for (const [i, k] of [[15, 'left'], [16, 'right']]) {
+    if ((lm[i].visibility ?? 1) < .35) continue;
+    kc.fillStyle = hands[k].down ? '#ff6fb5' : '#fff';
+    kc.beginPath(); kc.arc(X(i), Y(i), 5 * dpr, 0, Math.PI * 2); kc.fill();
+  }
+}
+
+function drawFx(now) {
+  fc.clearRect(0, 0, W, H);
+  for (const k of ['left', 'right']) {
+    const h = hands[k]; if (!h.seen) continue;
+    const r = size() / 2 + 5, c = colorFor(h);
+    fc.lineWidth = 4;
+    if (h.down) {
+      fc.fillStyle = c; fc.beginPath(); fc.arc(h.x, h.y, r, 0, Math.PI * 2); fc.fill();
+      fc.strokeStyle = '#1f1d36'; fc.stroke();
+    } else {
+      fc.strokeStyle = '#fff'; fc.lineWidth = 8; fc.beginPath(); fc.arc(h.x, h.y, r, 0, Math.PI * 2); fc.stroke();
+      fc.strokeStyle = tool === 'erase' ? '#1f1d36' : c; fc.lineWidth = 4; fc.stroke();
+    }
+    if (h.dw && !h.dw.done && h.dw.p > 0) {
+      fc.lineWidth = 7; fc.lineCap = 'round';
+      fc.strokeStyle = 'rgba(31,29,54,.25)'; fc.beginPath(); fc.arc(h.x, h.y, r + 12, 0, Math.PI * 2); fc.stroke();
+      fc.strokeStyle = '#ffc93c'; fc.beginPath(); fc.arc(h.x, h.y, r + 12, -Math.PI / 2, -Math.PI / 2 + h.dw.p * Math.PI * 2); fc.stroke();
+    }
+  }
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (tracker && video.readyState >= 2 && video.currentTime !== lastVT) {
+    lastVT = video.currentTime;
+    let lm = null;
+    try { const res = tracker.detectForVideo(video, now); lm = res && res.landmarks && res.landmarks[0]; } catch (e) {}
+    onPose(lm, now); frames++;
+  }
+  if (now - fpsT > 1000) { $('#fps').textContent = tracker ? frames + ' fps' : ''; frames = 0; fpsT = now; }
+  drawFx(now);
+}
+
+/* ---------- camera ---------- */
+async function startCam(id) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+  stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: id ? { ...base, deviceId: { exact: id } } : { ...base, facingMode: { ideal: 'environment' } } });
+  video.srcObject = stream; await video.play(); lastVT = -1; box = null;
+  if (video.videoWidth) peek.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+  setTimeout(sizePeek, 50);
+}
+async function cams() { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); }
+async function pickUltraWide() {
+  try {
+    const ultra = (await cams()).find(d => /ultra/i.test(d.label));
+    const cur = stream.getVideoTracks()[0].getSettings().deviceId;
+    if (ultra && ultra.deviceId !== cur) { await startCam(ultra.deviceId); toast('Using the ultra-wide camera'); }
+  } catch (e) {}
+}
+async function wake() { try { wl = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) wake(); });
+
+async function loadTracker() {
+  const lib = await import(LIB + '/vision_bundle.mjs');
+  const files = await lib.FilesetResolver.forVisionTasks(LIB + '/wasm');
+  const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numPoses: 1 });
+  try { return await lib.PoseLandmarker.createFromOptions(files, opts('GPU')); }
+  catch (e) { return await lib.PoseLandmarker.createFromOptions(files, opts('CPU')); }
+}
+function status(t, ok) { const s = $('#status'); s.textContent = t; s.classList.toggle('ok', !!ok); }
+
+$('#go').onclick = async () => {
+  if (!window.isSecureContext || !navigator.mediaDevices) {
+    status('The camera only works when this page is opened from an https:// address or from localhost. Opened as a plain file, the browser blocks the camera.');
+    return;
+  }
+  status('Opening the camera…', true);
+  try { await startCam(); }
+  catch (e) { status('The camera was blocked. Allow camera access for this site in your browser settings, then reload.'); return; }
+  status('Loading the body tracker… (a few seconds the first time)', true);
+  try { tracker = await loadTracker(); }
+  catch (e) { status('The body tracker could not load. Check the internet connection and reload.'); return; }
+  started = true; $('#start').hidden = true; cacheRects(); wake(); pickUltraWide();
+};
+$('#finger').onclick = () => { $('#start').hidden = true; peek.classList.add('off'); cacheRects(); toast('Finger painting: draw on the screen'); };
+
+/* ---------- finger / mouse painting ---------- */
+const th = hands.touch;
+paint.addEventListener('pointerdown', e => { paint.setPointerCapture(e.pointerId); th.x = e.clientX; th.y = e.clientY; begin(th, performance.now()); });
+paint.addEventListener('pointermove', e => { if (!th.down) return; th.x = e.clientX; th.y = e.clientY; strokeTo(th); });
+for (const ev of ['pointerup', 'pointercancel']) paint.addEventListener(ev, () => lift(th));
+
+/* ---------- grown-up buttons ---------- */
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800); }
+$('#bPeek').onclick = () => { peek.classList.toggle('off'); sizePeek(); };
+$('#bMode').onclick = () => { mode = (mode + 1) % 3; loseAll(); painted = false; firstSeen = performance.now(); toast(MODES[mode]); };
+$('#bCam').onclick = async () => {
+  if (!started) { toast('Start the camera first'); return; }
+  try {
+    const list = await cams();
+    if (list.length < 2) { toast('Only one camera found'); return; }
+    const cur = stream.getVideoTracks()[0].getSettings().deviceId;
+    const i = (list.findIndex(d => d.deviceId === cur) + 1) % list.length;
+    await startCam(list[i].deviceId); toast(list[i].label || 'Camera ' + (i + 1));
+  } catch (e) { toast('Could not switch camera'); }
+};
+function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; }
+$('#bSave').onclick = async () => {
+  const c = document.createElement('canvas'); c.width = paint.width; c.height = paint.height;
+  const x = c.getContext('2d'); x.fillStyle = PAPER; x.fillRect(0, 0, c.width, c.height); x.drawImage(paint, 0, 0);
+  const url = c.toDataURL('image/png'), bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const name = 'painting-' + stamp() + '.png', file = new File([u8], name, { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  $('#shot').src = url; $('#dl').href = url; $('#dl').download = name; $('#saved').hidden = false;
+};
+$('#back').onclick = () => { $('#saved').hidden = true; };
+addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); doUndo(); } });
+
+resize();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
