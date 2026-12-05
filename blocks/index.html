@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Body Blocks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm test bench for the tracking building blocks; kid-friendly but uncluttered
+   IDEA: a dark stage where each person appears as a floating live face and two glowing hands
+   PICTURE: the stage itself: face bubbles and faint hand circles that follow the players
+   COLOUR and TYPE: night blue stage #141a33, sky #4cc9f0 and pink #ff6fb5 per player, sun #ffc93c; Baloo 2
+   LAYOUT: full-screen stage; camera-area outline in the middle; grown-up buttons bottom right */
+:root{--stage:#141a33;--ink:#1f1d36;--sky:#4cc9f0;--sun:#ffc93c;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#22295a,var(--stage));color:#fff;font:16px/1.4 'Baloo 2',ui-rounded,system-ui,sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;width:100%;height:100%}
+#cam{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+#hint{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);background:rgba(255,255,255,.12);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:6px 18px;border-radius:999px;font-weight:600;font-size:clamp(14px,2.8vh,24px);width:max-content;max-width:90vw;text-align:center;transition:opacity .3s;pointer-events:none}
+#hint:empty{opacity:0}
+#toast{position:fixed;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 60px);transform:translateX(-50%);background:var(--sun);color:var(--ink);padding:6px 18px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+#bar{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center}
+#bar button{min-width:44px;height:44px;padding:0 10px;border-radius:12px;border:0;background:rgba(255,255,255,.14);display:grid;place-items:center;font-weight:700}
+#bar button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#bar svg{width:22px;height:22px}
+#fps{font-size:13px;opacity:.7;margin-right:4px;white-space:nowrap}
+</style>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+<div id="hint" role="status"></div>
+<div id="toast" role="status"></div>
+<div id="bar">
+  <span id="fps"></span>
+  <button id="bCam" title="Switch camera" aria-label="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  <button id="bVideo" title="Show the full camera picture faintly" aria-label="Show camera picture" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="bHands" title="Show or hide hand circles" aria-label="Hand circles" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="14" r="4"/><circle cx="17" cy="10" r="4"/></svg></button>
+  <button id="bSize" title="Face size" aria-label="Face size">1×</button>
+  <button id="bFit" title="Fit: whole camera view, or fill the screen" aria-label="Fit">Fit</button>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:6;display:flex;padding:16px;background:radial-gradient(120% 90% at 50% 40%,#22295a,#141a33);overflow:auto;-webkit-user-select:text;user-select:text}
+.ov[hidden]{display:none}
+.card{margin:auto;background:#fff;color:var(--ink);border-radius:28px;padding:clamp(18px,3vw,36px);max-width:860px;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(16px,3vw,32px);align-items:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+@media(max-width:600px){.card{grid-template-columns:1fr}}
+.card svg{width:100%;height:auto;display:block}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 4px;font-weight:800}
+.lede{font-size:18px;margin:0 0 12px}
+.btn{min-height:48px;border-radius:999px;border:0;padding:8px 22px;font-weight:700;font-size:18px;background:var(--ink);color:#fff}
+#status{min-height:1.4em;margin:10px 0 0;font-size:15px;color:#b4232a;font-weight:600}
+#status.ok{color:#5b5874}
+.tip{font-size:14px;color:#5b5874;margin:10px 0 0}
+</style>
+<div id="start" class="ov">
+  <div class="card">
+    <svg viewBox="0 0 300 220" role="img" aria-label="A dark stage showing a round face picture and two soft glowing hand circles">
+      <rect x="6" y="6" width="288" height="208" rx="22" fill="#141a33"/>
+      <rect x="30" y="26" width="240" height="168" rx="14" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="2" stroke-dasharray="6 6"/>
+      <circle cx="150" cy="92" r="40" fill="#f2c7a5"/>
+      <circle cx="137" cy="86" r="4" fill="#1f1d36"/><circle cx="163" cy="86" r="4" fill="#1f1d36"/>
+      <path d="M136 106q14 12 28 0" stroke="#1f1d36" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M110 70q40-40 80 0" stroke="#6b3e26" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <circle cx="150" cy="92" r="40" fill="none" stroke="#4cc9f0" stroke-width="6"/>
+      <circle cx="78" cy="66" r="22" fill="#4cc9f0" fill-opacity=".22" stroke="#4cc9f0" stroke-opacity=".6" stroke-width="3"/>
+      <circle cx="228" cy="150" r="22" fill="#4cc9f0" fill-opacity=".22" stroke="#4cc9f0" stroke-opacity=".6" stroke-width="3"/>
+    </svg>
+    <div>
+      <h1>Body Blocks</h1>
+      <p class="lede">See yourself as a floating face and two glowing hands. These are the building blocks for our games.</p>
+      <button class="btn" id="go">Start the camera</button>
+      <p id="status" class="ok" role="status"></p>
+      <p class="tip">Phone sideways at about TV height, back camera facing you, 6 to 8 feet away. Up to two people.</p>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { Camera, loadPose, BodyTracker, fit, drawVideoCircle } from '../lib/body-tracker.js';
+{
+const $ = s => document.querySelector(s);
+const canvas = $('#stage'), ctx = canvas.getContext('2d'), video = $('#cam');
+const COLORS = ['#4cc9f0', '#ff6fb5', '#ffc93c', '#2ec44a'];
+const FACE = [1, 1.5, 2];
+let W = 0, H = 0, dpr = 1, cam = null, tracker = null, faceIx = 0, fitMode = 'contain', showVideo = false, showHands = true, toastT = 0;
+
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', () => setTimeout(resize, 60));
+resize();
+
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800); }
+function hint(t) { const el = $('#hint'); if (el.textContent !== t) el.textContent = t; }
+function status(t, ok) { const s = $('#status'); s.textContent = t; s.classList.toggle('ok', !!ok); }
+
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw) return;
+  const m = fit(vw, vh, W, H, fitMode);
+
+  // Faint outline of what the camera can see.
+  ctx.save();
+  ctx.setLineDash([8, 8]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.12)';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(m.ox + 4, m.oy + 4, m.w - 8, m.h - 8, 16) : ctx.rect(m.ox + 4, m.oy + 4, m.w - 8, m.h - 8); ctx.stroke();
+  ctx.restore();
+
+  if (showVideo) {
+    ctx.save(); ctx.globalAlpha = .18; ctx.translate(m.ox + m.w, m.oy); ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, m.w, m.h); ctx.restore();
+  }
+
+  const people = tracker ? tracker.people : [];
+  people.forEach((p, i) => {
+    const col = COLORS[(p.id - 1) % COLORS.length];
+    if (showHands) {
+      for (const side of ['left', 'right']) {
+        const h = p.hands[side]; if (!h) continue;
+        const x = m.x(h.x), y = m.y(h.y), r = Math.max(14, m.len(h.r));
+        ctx.globalAlpha = .22; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = .55; ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (p.face) {
+      const f = p.face, k = FACE[faceIx];
+      const x = m.x(f.x), y = m.y(f.y), r = Math.max(24, m.len(f.r) * k);
+      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 24;
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      drawVideoCircle(ctx, video, f.x, f.y, f.r * 1.05, x, y, r);
+      ctx.lineWidth = Math.max(3, r * .07); ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+
+  if (tracker) hint(people.length ? '' : 'Step in front of the camera');
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (tracker) tracker.update(now);
+  draw(now);
+  $('#fps').textContent = tracker ? tracker.fps + ' fps' : '';
+}
+requestAnimationFrame(loop);
+
+$('#go').onclick = async () => {
+  if (!window.isSecureContext || !navigator.mediaDevices) { status('The camera needs an https:// address or localhost.'); return; }
+  status('Opening the camera…', true);
+  try { cam = await new Camera(video).start(); }
+  catch (e) { status('The camera was blocked. Allow camera access for this site in your browser settings, then reload.'); return; }
+  status('Loading the body tracker… (a few seconds the first time)', true);
+  let model;
+  try { model = await loadPose({ numPoses: 2 }); }
+  catch (e) { status('The body tracker could not load. Check the internet connection and reload.'); return; }
+  tracker = new BodyTracker(cam, model);
+  window.bodyBlocks = { cam, tracker };
+  $('#start').hidden = true;
+  try { await navigator.wakeLock?.request('screen'); } catch (e) {}
+  try { const l = await cam.preferUltraWide(); if (l) { tracker.reset(); toast('Using the ultra-wide camera'); } } catch (e) {}
+};
+
+$('#bCam').onclick = async () => {
+  if (!cam) { toast('Start the camera first'); return; }
+  try { const l = await cam.next(); tracker.reset(); toast(l || 'Only one camera found'); } catch (e) { toast('Could not switch camera'); }
+};
+$('#bVideo').onclick = e => { showVideo = !showVideo; e.currentTarget.setAttribute('aria-pressed', showVideo); };
+$('#bHands').onclick = e => { showHands = !showHands; e.currentTarget.setAttribute('aria-pressed', showHands); };
+$('#bSize').onclick = e => { faceIx = (faceIx + 1) % FACE.length; e.currentTarget.textContent = FACE[faceIx] + '×'; };
+$('#bFit').onclick = () => { fitMode = fitMode === 'contain' ? 'cover' : 'contain'; toast(fitMode === 'contain' ? 'Whole camera view' : 'Fill the screen'); };
+}
+</script>
+</body>
+</html>
